@@ -1,0 +1,21 @@
+# ENTITY Code Search settings. Edit, then restart (start.cmd).
+server:
+  port: 8095            # pick any free port; or run: start.cmd 9090
+  address: 127.0.0.1    # localhost only. Use 0.0.0.0 only on a shared server you are allowed to expose.
+
+codesearch:
+  solr-home: solr-home  # index + Solr config live here (created on first run)
+
+  # Use forward slashes in Windows paths: "C:/Users/you/projects/entity-service"
+  service:              # entity-service (Spring Boot). Point at the folder that holds pom.xml.
+    enabled: true
+    path: "C:/Users/YOU/projects/entity-service"
+    exclude: ["/target/", "/.git/", "/node_modules/", "/src/test/"]
+
+  ui:                   # entity-ui (Next.js). Indexed from Phase 2.
+    enabled: false
+    path: "C:/Users/YOU/projects/entity-ui/entity-ui"
+
+  proc:                 # alsentity-legacy (Pro*C). Indexed from Phase 7.
+    enabled: false
+    path: "C:/Users/YOU/projects/alsentity-legacy"
