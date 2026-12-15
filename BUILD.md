@@ -1,4 +1,4 @@
-# Building ENTITY Code Search from source (Phase 0)
+# Building ENTITY Code Search from source
 
 ## Build
 Requires Java 17+ and Maven pointing at your Nexus (same settings.xml as entity-service).
@@ -17,6 +17,22 @@ Output:
 | org.eclipse.jetty* | 9.4.53.v20231009 | pinned: Solr 8 needs Jetty 9.4, Boot 3.5 would pull Jetty 12 |
 | com.github.javaparser:javaparser-core | 3.28.2 | Java parsing |
 | com.github.jsqlparser:jsqlparser | 5.4 | SQL table extraction |
+
+Nothing else. Stanford CoreNLP is **not** part of the normal build (see below).
+
+### Optional: Stanford CoreNLP (`-Pcorenlp`)
+Our Nexus Firewall quarantines `edu.stanford.nlp:stanford-corenlp:4.5.4` (403 "Requested item is
+quarantined", license and security policy; it is GPL v3). So the normal build leaves it out and the
+app uses its own built-in question parser. All the question features work without it.
+
+If CoreNLP is ever released in Nexus (through the firewall waiver process, not around it), build with
+
+    mvn clean package -DskipTests -Pcorenlp
+
+That needs `stanford-corenlp:4.5.4` and `stanford-corenlp:4.5.4:models` (classifier `models`).
+Only the English POS tagger (13 MB) is copied out of the 470 MB models jar. If only the main jar is
+released, add `-DskipNlpModels` and point `codesearch.nlp.pos-model` at a tagger file. The status bar
+says which parser is running: "questions: CoreNLP" or "questions: built-in parser".
 
 If the build says an artifact is missing, send me the exact name and version from the error.
 The likeliest gaps are Solr's own transitive jars (e.g. jetty 9.4.53, calcite, metrics) if Nexus
@@ -38,12 +54,27 @@ copies. You can swap them for the same files from your Nexus npm proxy:
       index/SqlExtractor.java     .sql files -> tables
       index/SqlTables.java        JSqlParser + regex fallback
       index/Linker.java           method -> .sql file -> tables, used_by
+      index/UiExtractor.java      runs tools/ts-extract.js (Node + entity-ui's typescript)
+      index/ProcExtractor.java    Pro*C/C: function scanner, EXEC SQL, dynamic SQL, labels
+      index/DeadCodeAnalyzer.java unused / maybe unused methods, C functions, SQL files; fan_in for ranking
+      index/SummaryBuilder.java   plain-English auto summary per item, from index facts (no LLM)
+      notes/TeamNotes.java        team descriptions in config/notes.txt; applied at index time and live on save
       index/IndexService.java     full rebuild
-      search/SearchService.java   edismax search, facets, highlight, "table X" questions
+      nlp/NlpEngine.java          question words + roots; uses CoreNLP by reflection only in a -Pcorenlp build
+      nlp/BasicLemmatizer.java    built-in word roots (calls -> call, updated -> update), no library
+      nlp/QueryUnderstanding.java question -> search words, filters, boosts, "who calls X"
+      search/SearchService.java   edismax search, facets, highlight, callers questions
+      search/Synonyms.java        expands team synonyms (synonyms.txt) and glossary terms
+      search/Glossary.java        config/glossary.txt: business term | meaning | code names
+      search/Vocabulary.java      autocomplete and "did you mean" (in memory, rebuilt after each index)
+      search/ImpactService.java   "what breaks if this changes": walks callers up to the screens
+      web/InsightController.java  /api/suggest /api/impact /api/deadcode(.csv) /api/glossary
+      web/NotesController.java    POST /api/notes (JSON only) and GET /api/notes
       search/GraphService.java    call chain, callers, graph walk
       search/MermaidService.java  graph -> Mermaid flowchart
       web/ApiController.java      /api/search /api/doc /api/callers /api/graph /api/mermaid /api/status /api/index
     src/main/resources/
       application.yml             defaults (port 8095, localhost only)
+      tools/ts-extract.js         TypeScript/TSX extractor: pages, components, thunks, API calls, labels
       solr-template/              solr.xml + core "code": schema.xml, solrconfig.xml, synonyms.txt, stopwords.txt
-      static/                     index.html, app.js, app.css, diagram.html, vendor/
+      static/                     index.html, app.js, app.css, diagram.html (also impact view), deadcode.html, notes.html, vendor/
